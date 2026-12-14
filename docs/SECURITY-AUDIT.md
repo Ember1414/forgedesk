@@ -35,6 +35,13 @@ Rust 审计在该运行中尚未执行，不能据此认定 Rust 已通过。
 更新仅涉及现有依赖及对应传递链，没有新增库或变更扫描阈值；许可证审计随锁文件重新运行，
 安装包体积变化未单独测量。每日定时扫描继续保持关闭。
 
+npm 修复后的 [PR 运行 49225786995](https://github.com/Ember1414/forgedesk/actions/runs/49225786995)
+继续执行到 Rust 审计，发现 `serde_json` 1.0.151 的三条新公告：
+[RUSTSEC-2026-0649](https://rustsec.org/advisories/RUSTSEC-2026-0649)（RawValue 校验绕过）、
+[RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650)（嵌套输入栈溢出）、
+[RUSTSEC-2026-0659](https://rustsec.org/advisories/RUSTSEC-2026-0659)（布尔映射键的错误信息可能包含非法 UTF-8）。
+锁定补丁版本 1.0.157，覆盖三条公告的修复要求，沿用现有 serde API；不增加漏洞忽略项。
+
 ## 2026-11-27 定时审计失败复查
 
 默认分支自 2026-11-22 起连续六次定时运行失败：首次失败的
