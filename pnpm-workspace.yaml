@@ -29,3 +29,5 @@ overrides:
   source-map-js@<1.2.2: 1.2.2
   # jsdom 的 HTTP 客户端：修复重定向、TLS 校验及拒绝服务公告，仅用于测试。
   undici@<8.12.2: 8.12.2
+  # ESLint 的进程启动依赖：修复 Windows 批处理命令和参数注入，仅用于开发工具。
+  cross-spawn@>=7.0.0 <7.1.1: 7.1.1
