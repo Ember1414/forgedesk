@@ -1,7 +1,7 @@
 # 依赖安全审计记录（Dependency audit）
 
 > 由 `.github/workflows/audit.yml` 执行：依赖清单变更的 PR/push + 手动触发。
-> 每日定时触发已于 2026-11-28 关闭；需要时可从 GitHub Actions 页面手动运行。
+> 每日定时触发已于 2026-12-14 合入主分支并关闭；需要时可从 GitHub Actions 页面手动运行。
 > 本文件记录**已知例外**与**复查条件**——例外必须在下次审计时仍然成立，
 > 否则它就不再是例外。
 >
@@ -18,6 +18,29 @@
 
 > npm 侧必须显式指定官方 registry：国内镜像（npmmirror 等）没有实现 audit 端点，
 > 会报 `ERR_PNPM_AUDIT_ENDPOINT_NOT_EXISTS`（本机实测）。
+
+## 2026-12-14 推送审计失败复查
+
+关闭定时触发的 PR 合并后，[推送运行 49223800698](https://github.com/Ember1414/forgedesk/actions/runs/49223800698)
+在 npm 审计步骤失败。官方 registry 返回 7 条公告：1 critical、4 high、2 moderate；
+Rust 审计在该运行中尚未执行，不能据此认定 Rust 已通过。
+
+| 依赖及来源 | 失败原因 | 处理 |
+| --- | --- | --- |
+| `react-router-dom` → `react-router` 7.18.4（应用路由） | SSR 路由展开导致拒绝服务、turbo-stream 反序列化导致原型污染（[GHSA-2rq8-3rm6-2w8f](https://github.com/advisories/GHSA-2rq8-3rm6-2w8f)、[GHSA-qhgm-jj2j-75wj](https://github.com/advisories/GHSA-qhgm-jj2j-75wj)） | 两者升至 7.18.5，保留现有路由 API；桌面使用 HashRouter，未使用公告中的 SSR 服务端入口 |
+| `eslint` → `cross-spawn` 7.0.6（开发工具） | Windows 批处理命令注入、转义参数注入、非普通程序名命令注入（[GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m)、[GHSA-m6qr-m48x-3xhh](https://github.com/advisories/GHSA-m6qr-m48x-3xhh)、[GHSA-w3gc-668g-rf8f](https://github.com/advisories/GHSA-w3gc-668g-rf8f)） | 通过限定 7.x 受影响范围的 override 锁定 7.1.1，沿用上游兼容范围，不新增直接依赖 |
+| ESLint/TypeScript 工具链 → `minimatch` 10.2.6（开发工具） | glob 展开放大导致拒绝服务、escape 匹配错误，共两条 moderate | 修复需要 11.0.8，超出父依赖的 10.x 范围；本次保留并记录，不强制跨主版本替换 |
+
+升级后 npm 官方源复查为 **0 high / 0 critical、2 moderate**，现有 high 门禁通过。
+更新仅涉及现有依赖及对应传递链，没有新增库或变更扫描阈值；许可证审计随锁文件重新运行，
+安装包体积变化未单独测量。每日定时扫描继续保持关闭。
+
+npm 修复后的 [PR 运行 49225786995](https://github.com/Ember1414/forgedesk/actions/runs/49225786995)
+继续执行到 Rust 审计，发现 `serde_json` 1.0.151 的三条新公告：
+[RUSTSEC-2026-0649](https://rustsec.org/advisories/RUSTSEC-2026-0649)（RawValue 校验绕过）、
+[RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650)（嵌套输入栈溢出）、
+[RUSTSEC-2026-0659](https://rustsec.org/advisories/RUSTSEC-2026-0659)（布尔映射键的错误信息可能包含非法 UTF-8）。
+锁定补丁版本 1.0.157，覆盖三条公告的修复要求，沿用现有 serde API；不增加漏洞忽略项。
 
 ## 2026-11-27 定时审计失败复查
 
@@ -36,7 +59,7 @@
 安装包体积变化没有单独测量。修复使用上游补丁，没有添加 vulnerability 忽略项；
 定时触发的后续调整见本节后文。
 
-原工作流曾每日运行；2026-11-28 已按维护者要求关闭定时触发，以免在没有代码变化时发送主动失败通知。
+原工作流曾每日运行；2026-11-28 创建关闭定时触发的 PR，2026-12-14 合入主分支后正式生效。
 依赖清单变更的 PR/push 和手动运行仍会执行完整审计。未来若有新的依赖漏洞，相关变更的检查或手动运行仍可能失败。
 
 本次修复的本地质量门禁已通过：Vitest 95 个测试文件、946 个测试用例全部通过；
